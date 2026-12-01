@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI家长助手-特殊儿童家庭咨询</title>
+    <style>
+        :root {
+            --font-size-base: 16px;
+        }
+        body {
+            font-size: var(--font-size-base);
+            max-width: 950px;
+            margin: 20px auto;
+            padding: 0 15px;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body.bigfont{
+            --font-size-base:24px;
+        }
+        .box{
+            border: 1px #999 solid;
+            border-radius:12px;
+            padding:20px;
+            margin:18px 0;
+        }
+        textarea,input{
+            width:100%;
+            box-sizing:border-box;
+            font-size: var(--font-size-base);
+            padding:8px;
+        }
+        textarea{
+            min-height:120px;
+        }
+        button{
+            font-size: var(--font-size-base);
+            padding: 8px 16px;
+            margin:6px 4px;
+            cursor:pointer;
+        }
+        .admin{
+            border:2px dashed #4278d8;
+            background:#f2f7ff;
+            padding:22px;
+            margin-top:40px;
+        }
+        .warn{
+            color:#c22c2c;
+        }
+        .question-item{
+            border-bottom:1px #ccc dotted;
+            padding:10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>AI家长助手</h1>
+    <p class="warn">⚠演示版本：刷新页面所有数据丢失，仅用于情景剧/汇报演示，正式业务请使用专业表单系统</p>
+    <div>
+        <button id="toggleFont">切换大字模式（适配视障家长）</button>
+    </div>
+
+    <!-- 家长前端页面 -->
+    <div class="box">
+        <h3>📝家长提交提问</h3>
+        <p>支持语音输入，提交问题后请牢记你的问题编号，用来查询老师回复</p>
+        <div>
+            <label>问题描述：</label>
+            <textarea id="userQuestion" placeholder="例如：康复补贴怎么申请？视障孩子如何练习独立倒水..."></textarea>
+        </div>
+        <div style="margin:10px 0;">
+            <label><input type="checkbox" id="needAudio"> 需要语音朗读答复</label>
+        </div>
+        <button id="submitBtn">提交我的问题</button>
+        <div id="submitTip"></div>
+    </div>
+
+    <div class="box">
+        <h3>🔍查询答复</h3>
+        <input type="text" id="queryId" placeholder="输入你的问题编号">
+        <button id="queryBtn">查询回复</button>
+        <div id="queryResult" style="margin-top:12px;"></div>
+    </div>
+
+
+    <!-- 后台管理区域 （情景剧里指导师操作） -->
+    <div class="admin">
+        <h2>🔒后台管理｜家庭教育指导师操作区</h2>
+        <p>⚠AI仅用于查找资料草稿，全部回复必须人工审核，禁止AI直接回复家长</p>
+        <div id="adminList">
+            <p>暂无待处理提问</p>
+        </div>
+    </div>
+
+
+<script>
+    //全局存储内存（刷新页面全部清空，仅演示）
+    let questionData = [];
+    let questionSerial = 1001;
+
+    //切换大字
+    const toggleFont = document.getElementById("toggleFont");
+    toggleFont.addEventListener('click',()=>{
+        document.body.classList.toggle("bigfont");
+    })
+
+    //提交问题
+    const submitBtn = document.getElementById("submitBtn");
+    const userQuestion = document.getElementById("userQuestion");
+    const needAudio = document.getElementById("needAudio");
+    const submitTip = document.getElementById("submitTip");
+
+    submitBtn.onclick = function(){
+        const q = userQuestion.value.trim();
+        if(!q){
+            submitTip.innerText="请填写你的问题！";
+            return;
+        }
+        const item = {
+            id: questionSerial++,
+            content: q,
+            needAudio: needAudio.checked,
+            reply:"",
+            status:"待答复"
+        };
+        questionData.push(item);
+        submitTip.innerText=`✅提交成功！你的问题编号：${item.id}，请保存好，等待老师答复`;
+        userQuestion.value="";
+        needAudio.checked=false;
+        renderAdmin();
+    }
+
+    //渲染后台列表
+    function renderAdmin(){
+        const wrap = document.getElementById("adminList");
+        if(questionData.length===0){
+            wrap.innerHTML="<p>暂无待处理提问</p>";
+            return;
+        }
+        let html = "";
+        questionData.forEach((d,idx)=>{
+            html += `
+            <div class="question-item">
+                <p>编号：${d.id}｜状态：${d.status}</p>
+                <p>家长问题：${d.content}</p>
+                <p>是否需要语音答复：${d.needAudio?"是":"否"}</p>
+                <textarea id="reply-${idx}" placeholder="在此填写给家长的回复">${d.reply}</textarea>
+                <br>
+                <button onclick="saveReply(${idx})">保存答复，标记已答复</button>
+            </div>
+            `
+        })
+        wrap.innerHTML = html;
+    }
+
+    //后台保存回复
+    window.saveReply = function(idx){
+        const replyDom = document.getElementById(`reply-${idx}`);
+        questionData[idx].reply = replyDom.value;
+        if(questionData[idx].reply.trim().length>0){
+            questionData[idx].status="已答复";
+        }
+        alert("答复保存完成！");
+        renderAdmin();
+    }
+
+    //家长查询回复
+    const queryBtn = document.getElementById("queryBtn");
+    const queryId = document.getElementById("queryId");
+    const queryResult = document.getElementById("queryResult");
+    queryBtn.onclick = function(){
+        const searchId = Number(queryId.value.trim());
+        const find = questionData.find(x=>x.id === searchId);
+        if(!find){
+            queryResult.innerText="❌没有找到该编号，请核对编号";
+            return;
+        }
+        if(find.status === "待答复" || find.reply===""){
+            queryResult.innerText="⏳你的问题已经收到，老师还未完成答复，请稍后再来查询";
+        }else{
+            queryResult.innerHTML = `
+            <div>
+                <p><strong>✅老师答复：</strong></p>
+                <p>${find.reply}</p>
+                ${find.needAudio?"<p>🔊已勾选需要语音朗读，请复制文字使用语音工具播放</p>":""}
+            </div>
+            `
+        }
+    }
+</script>
+</body>
+</html>
